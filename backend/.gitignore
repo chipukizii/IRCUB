@@ -1,0 +1,35 @@
+# Local environment files and secrets; keep sanitized example templates.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python environments, bytecode, and local databases.
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*.pyo
+*.sqlite3
+*.sqlite
+*.db
+
+# Generated files, test artifacts, and local credentials.
+staticfiles/
+media/
+uploads/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+service-account*.json

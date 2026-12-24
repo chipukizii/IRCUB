@@ -1,0 +1,1118 @@
+openapi: 3.0.3
+info:
+  title: IRCUB Backend API
+  version: 1.1.0
+  description: >
+    Session-authenticated modular monolith APIs for payer and revenue
+    administration, assessments, water billing, payment channels, FMIS
+    reconciliation, audit history, and dashboards. Provider notifications use HMAC.
+servers:
+  - url: /
+paths:
+  /api/auth/csrf/:
+    get:
+      summary: Obtain a CSRF cookie and token for browser requests
+      security: []
+      responses:
+        "200":
+          description: CSRF token and cookie are set
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  csrf_token:
+                    type: string
+  /api/auth/login/:
+    post:
+      summary: Create a session
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                  format: password
+      responses:
+        "200":
+          description: Authenticated user and assigned roles
+        "400":
+          description: Invalid request body
+        "401":
+          description: Invalid credentials
+  /api/auth/logout/:
+    post:
+      summary: End the current session
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Session ended
+        "401":
+          description: No authenticated session
+  /api/auth/me/:
+    get:
+      summary: Return the current user, roles, and linked payer IDs
+      responses:
+        "200":
+          description: Current user
+        "401":
+          description: Authentication required
+  /api/admin/roles/:
+    get:
+      summary: List database roles and their permissions
+      responses:
+        "200":
+          description: Role list
+        "403":
+          description: System administrator access required
+    post:
+      summary: Create or update a role's permission assignments
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, permissions]
+              properties:
+                name:
+                  type: string
+                  minLength: 5
+                  maxLength: 20
+                permissions:
+                  type: array
+                  items:
+                    type: string
+                    example: payments.view_payment
+      responses:
+        "200":
+          description: Role saved
+        "400":
+          description: Invalid role or unknown permission
+        "403":
+          description: System administrator access required
+  /api/admin/users/:
+    get:
+      summary: List users with pagination
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated users
+        "403":
+          description: System administrator access required
+    post:
+      summary: Create a user and assign roles and payer profiles
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  maxLength: 150
+                password:
+                  type: string
+                  format: password
+                email:
+                  type: string
+                  format: email
+                roles:
+                  type: array
+                  items:
+                    type: string
+                payer_ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        "201":
+          description: User created
+        "400":
+          description: Invalid user data or password policy failure
+        "403":
+          description: System administrator access required
+        "409":
+          description: Username already exists
+  /api/admin/users/{user_id}/:
+    patch:
+      summary: Deactivate/reactivate a user or change role and payer assignments
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_active:
+                  type: boolean
+                roles:
+                  type: array
+                  items:
+                    type: string
+                payer_ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        "200":
+          description: User updated
+        "404":
+          description: User not found
+        "403":
+          description: System administrator access required
+  /api/payers/search/:
+    get:
+      summary: Search payers by TIN, phone, or water account
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+            pattern: "^[A-Za-z0-9+!@#._\\-\\s]*$"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated payer records and water accounts
+        "400":
+          description: Invalid query or pagination
+        "401":
+          description: Authentication required
+        "403":
+          description: Payer view permission required
+  /api/payers/me/:
+    get:
+      summary: View only the current customer's linked accounts, assessments, and payments
+      responses:
+        "200":
+          description: Linked payer summary
+        "401":
+          description: Authentication required
+        "403":
+          description: Self-service role required
+  /api/revenue-types/:
+    get:
+      summary: List active revenue types for a payment form
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated revenue types
+        "401":
+          description: Authentication required
+        "403":
+          description: Revenue type view permission required
+    post:
+      summary: Create and audit a revenue type and GL mapping
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revenue_code, name, category, gl_code]
+              properties:
+                revenue_code:
+                  type: string
+                  maxLength: 30
+                name:
+                  type: string
+                  minLength: 5
+                  maxLength: 20
+                category:
+                  type: string
+                  enum: [TAX, WATER]
+                gl_code:
+                  type: string
+                  maxLength: 30
+                rate_type:
+                  type: string
+                  enum: [FLAT, PER_UNIT, PERCENT]
+                rate:
+                  type: number
+                  nullable: true
+                effective_from:
+                  type: string
+                  format: date
+                  nullable: true
+                effective_to:
+                  type: string
+                  format: date
+                  nullable: true
+                is_active:
+                  type: boolean
+      responses:
+        "201":
+          description: Revenue type created and audited
+        "400":
+          description: Invalid revenue configuration
+        "403":
+          description: Revenue-type creation permission required
+  /api/revenue-types/{revenue_code}/:
+    patch:
+      summary: Update and audit a revenue type without changing its code
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: revenue_code
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 30
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  maxLength: 120
+                category:
+                  type: string
+                  enum: [TAX, WATER]
+                gl_code:
+                  type: string
+                  maxLength: 30
+                rate_type:
+                  type: string
+                  enum: [FLAT, PER_UNIT, PERCENT]
+                rate:
+                  type: number
+                  nullable: true
+                effective_from:
+                  type: string
+                  format: date
+                  nullable: true
+                effective_to:
+                  type: string
+                  format: date
+                  nullable: true
+                is_active:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated revenue type and audit event
+        "400":
+          description: Invalid revenue configuration
+        "403":
+          description: Revenue-type change permission required
+        "404":
+          description: Revenue type not found
+  /api/payments/capture/:
+    post:
+      summary: Capture officer or linked-customer payment lines
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payer_id, revenue_code, lines]
+              properties:
+                payer_id:
+                  type: integer
+                revenue_code:
+                  type: string
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    $ref: "#/components/schemas/PaymentLine"
+      responses:
+        "200":
+          description: Receipt summary including accepted/rejected lines
+        "400":
+          description: Invalid payer, revenue type, line, or amount
+        "401":
+          description: Authentication required
+        "403":
+          description: Payment capture permission or payer link required
+  /api/payments/callback/:
+    post:
+      summary: Receive a signed single payment notification
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/XSignature"
+        - $ref: "#/components/parameters/XTimestamp"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentInput"
+      responses:
+        "200":
+          description: Processing summary or original idempotent response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentBatchSummary"
+        "400":
+          description: Invalid JSON or idempotency key
+        "401":
+          description: Invalid, expired, or missing signature
+        "409":
+          description: Idempotency key conflict or request still processing
+        "429":
+          description: Rate limit exceeded
+  /api/payments/bulk/:
+    post:
+      summary: Upload up to 500 signed payment records
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/XSignature"
+        - $ref: "#/components/parameters/XTimestamp"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/PaymentInput"
+      responses:
+        "200":
+          description: Bulk processing summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentBatchSummary"
+        "400":
+          description: Invalid request
+        "401":
+          description: Invalid, expired, or missing signature
+        "409":
+          description: Idempotency key conflict or request still processing
+        "429":
+          description: Rate limit exceeded
+  /api/payments/:
+    get:
+      summary: Filter and page payments
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: payer_id
+          in: query
+          schema:
+            type: integer
+        - name: revenue_code
+          in: query
+          schema:
+            type: string
+        - name: channel
+          in: query
+          schema:
+            type: string
+            enum: [BANK, MOBILE_MONEY, CASH]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, PROCESSING, POSTED, FAILED]
+        - name: min_amount
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: max_amount
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Paginated payment results
+        "400":
+          description: Invalid filter or pagination value
+        "401":
+          description: Authentication required
+        "403":
+          description: Payment view permission required
+  /api/reports/revenue-summary/:
+    get:
+      summary: Get cached collection totals by revenue type
+      responses:
+        "200":
+          description: Revenue summary grouped by revenue code and currency
+        "401":
+          description: Authentication required
+        "403":
+          description: Payment view permission required
+  /api/payers/:
+    post:
+      summary: Create a payer and flag likely duplicates for human review
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payer_type, full_name, tin]
+              properties:
+                payer_type:
+                  type: string
+                  enum: [INDIVIDUAL, BUSINESS]
+                full_name:
+                  type: string
+                  minLength: 5
+                  maxLength: 20
+                tin:
+                  type: string
+                  minLength: 1
+                  maxLength: 10
+                  pattern: "^[A-Za-z0-9._-]+$"
+                national_id:
+                  type: string
+                  minLength: 0
+                  maxLength: 10
+                  pattern: "^$|^[0-9]{8,10}$"
+                phone:
+                  type: string
+                  minLength: 0
+                  maxLength: 13
+                  pattern: "^$|^[0-9]{10,13}$"
+                email:
+                  type: string
+                  format: email
+      responses:
+        "201":
+          description: Payer created with any duplicate-review flags
+        "400":
+          description: Invalid payer data
+        "403":
+          description: Payer create permission required
+  /api/payers/{payer_id}/:
+    patch:
+      summary: Update payer registry details
+      description: Updated fields use the same validation limits as payer creation.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: payer_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Payer updated and duplicate candidates refreshed
+        "400":
+          description: Invalid payer data
+        "404":
+          description: Payer not found
+  /api/payers/duplicates/:
+    get:
+      summary: List likely duplicate payer pairs for human review
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [OPEN, CONFIRMED, NOT_DUPLICATE]
+            default: OPEN
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated duplicate-review queue
+        "403":
+          description: Duplicate-review permission required
+  /api/payers/duplicates/{review_id}/:
+    patch:
+      summary: Confirm or dismiss a duplicate flag without merging records
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: review_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Review decision saved
+        "409":
+          description: Review already resolved
+  /api/assessments/:
+    get:
+      summary: Search assessments by payer, revenue code, status, and due date
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated assessment list
+        "403":
+          description: Assessment view permission required
+  /api/assessments/create/:
+    post:
+      summary: Create a manually issued assessment
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Assessment and control number created
+        "400":
+          description: Assessment validation failed
+  /api/assessments/bulk/:
+    post:
+      summary: Import up to 500 assessment rows from CSV with row-level results
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Accepted and rejected row report
+        "400":
+          description: Invalid CSV header or file
+  /api/water/accounts/:
+    get:
+      summary: Search and page water accounts
+      responses:
+        "200":
+          description: Paginated water accounts
+  /api/water/accounts/create/:
+    post:
+      summary: Create a water account for a payer
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Water account created
+        "400":
+          description: Invalid account, payer, or tariff
+  /api/water/readings/create/:
+    post:
+      summary: Record an actual, rollover, replacement, or estimated meter reading
+      description: An optional reading note may be blank or contain 5–20 characters.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Reading recorded with audit history
+        "400":
+          description: Reading validation failed
+  /api/water/readings/bulk/:
+    post:
+      summary: Import meter readings from a bounded CSV file
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Accepted and rejected row report
+        "400":
+          description: Invalid CSV header or file
+  /api/water/cycles/run/:
+    post:
+      summary: Run a monthly water bill cycle and flag anomalies
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Draft or review-required cycle created
+        "409":
+          description: Cycle already exists or revenue configuration is invalid
+  /api/water/cycles/:
+    get:
+      summary: List billing cycles and exception summaries
+      responses:
+        "200":
+          description: Paginated billing cycles
+  /api/water/cycles/{cycle_id}/review/:
+    post:
+      summary: Approve a review-required cycle as an independent supervisor
+      description: The required review note must contain 5–20 characters.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: cycle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Cycle approved
+        "409":
+          description: Cycle is ineligible or reviewer is the creator
+  /api/water/cycles/{cycle_id}/release/:
+    post:
+      summary: Release bills and carry outstanding balances forward
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: cycle_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Cycle released
+        "409":
+          description: Cycle is ineligible for release
+  /api/water/statements/{payer_id}/:
+    get:
+      summary: Retrieve a payer water statement, balances, and linked collections
+      parameters:
+        - name: payer_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Payer water statement
+        "404":
+          description: Payer not found
+  /api/payments/exchange-rates/:
+    get:
+      summary: Retrieve demonstration exchange rates to KES
+      responses:
+        "200":
+          description: Timestamp-independent mock rate table, explicitly labelled
+  /api/payments/{payment_id}/check-status/:
+    post:
+      summary: Retry an unresolved provider status check up to three times
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: payment_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Status and attempt history
+        "409":
+          description: Payment is resolved or the retry ceiling was reached
+  /api/payments/{payment_id}/reversal-requests/:
+    post:
+      summary: Request reversal of an FMIS-posted payment
+      description: The required reversal reason must contain 5–20 characters.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: payment_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Reversal request pending independent approval
+        "409":
+          description: Payment is ineligible or requester is the recorder
+  /api/payments/reversals/:
+    get:
+      summary: List reversal requests and decisions
+      responses:
+        "200":
+          description: Paginated reversal request history
+  /api/payments/reversals/{reversal_id}/decision/:
+    post:
+      summary: Approve or reject a reversal as a different user
+      description: The required decision note must contain 5–20 characters.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: reversal_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Decision and reversal journal posting result
+        "409":
+          description: Self-approval or ineligible reversal
+  /api/payments/statements/upload/:
+    post:
+      summary: Upload and reconcile a daily payment-channel statement CSV
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, channel, statement_date]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                channel:
+                  type: string
+                  enum: [BANK, MOBILE_MONEY, CASH]
+                statement_date:
+                  type: string
+                  format: date
+      responses:
+        "201":
+          description: Statement and match summary created
+        "400":
+          description: Invalid CSV or statement metadata
+  /api/payments/reconciliation/daily/:
+    get:
+      summary: Compare statement and IRCUB totals separately for each currency
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: channel
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [BANK, MOBILE_MONEY, CASH]
+      responses:
+        "200":
+          description: Per-currency totals, differences, and missing references
+        "404":
+          description: No statement found
+  /api/fmis/batches/:
+    get:
+      summary: List FMIS journals with status and date filters
+      responses:
+        "200":
+          description: Paginated journal batches
+  /api/fmis/batches/{batch_id}/:
+    get:
+      summary: Drill down from an FMIS journal to its payments
+      parameters:
+        - name: batch_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Journal lines and linked payment records
+  /api/fmis/post-daily/:
+    post:
+      summary: Post a daily balanced journal to the mock FMIS
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Posted batch or no eligible collections
+        "502":
+          description: FMIS permanently failed after retries
+  /api/dashboard/summary/:
+    get:
+      summary: Retrieve collection, target, water-billing, and arrears summaries
+      responses:
+        "200":
+          description: Currency-separated dashboard summaries
+  /api/dashboard/targets/:
+    get:
+      summary: List monthly revenue targets
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: target_month
+          in: query
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}$"
+        - name: currency
+          in: query
+          schema:
+            type: string
+            enum: [KES, USD, SOS]
+      responses:
+        "200":
+          description: Paginated targets by revenue, month, and currency
+        "403":
+          description: Revenue-target view permission required
+    post:
+      summary: Create and audit a monthly revenue target
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revenue_code, target_month, currency, amount]
+              properties:
+                revenue_code:
+                  type: string
+                target_month:
+                  type: string
+                  pattern: "^\\d{4}-\\d{2}$"
+                currency:
+                  type: string
+                  enum: [KES, USD, SOS]
+                amount:
+                  type: number
+                  exclusiveMinimum: 0
+                  multipleOf: 0.01
+      responses:
+        "201":
+          description: Target created and audited
+        "400":
+          description: Invalid target fields
+        "403":
+          description: Revenue-target creation permission required
+        "409":
+          description: Target already exists for the revenue, month, and currency
+  /api/dashboard/targets/{target_id}/:
+    patch:
+      summary: Update and audit a monthly revenue target
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: target_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                revenue_code:
+                  type: string
+                target_month:
+                  type: string
+                  pattern: "^\\d{4}-\\d{2}$"
+                currency:
+                  type: string
+                  enum: [KES, USD, SOS]
+                amount:
+                  type: number
+                  exclusiveMinimum: 0
+                  multipleOf: 0.01
+      responses:
+        "200":
+          description: Target updated and audited
+        "400":
+          description: Invalid target fields
+        "403":
+          description: Revenue-target change permission required
+        "404":
+          description: Target not found
+  /api/dashboard/forecast/:
+    get:
+      summary: Return labelled linear-regression projections for the next quarter
+      responses:
+        "200":
+          description: Historical and forecast monthly totals per currency
+  /api/dashboard/alerts/:
+    get:
+      summary: List collection-drop and reversal-spike alerts
+      responses:
+        "200":
+          description: Paginated anomaly alerts
+  /api/dashboard/alerts/{alert_id}/acknowledge/:
+    post:
+      summary: Acknowledge an anomaly alert
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: alert_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Alert acknowledgement saved
+  /api/audit/:
+    get:
+      summary: List immutable audit events for authorized staff
+      responses:
+        "200":
+          description: Paginated actor, action, entity, and before/after records
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+  parameters:
+    CsrfToken:
+      name: X-CSRFToken
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Token returned by the CSRF endpoint; browser cookie must accompany it.
+    XSignature:
+      name: X-Signature
+      in: header
+      required: true
+      schema:
+        type: string
+      description: HMAC-SHA256 hex digest of timestamp, a dot, and the raw body.
+    XTimestamp:
+      name: X-Timestamp
+      in: header
+      required: true
+      schema:
+        type: integer
+      description: Unix epoch seconds; requests older/newer than five minutes are rejected.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 5
+        maxLength: 20
+      description: A key may be reused only for the identical raw request body.
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+  schemas:
+    PaymentInput:
+      type: object
+      required: [payer_id, revenue_code, amount, channel, external_ref]
+      properties:
+        payer_id:
+          type: integer
+        assessment_id:
+          type: integer
+          nullable: true
+        revenue_code:
+          type: string
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.01
+        currency:
+          type: string
+          enum: [KES, USD, SOS]
+          default: KES
+        channel:
+          type: string
+          enum: [BANK, MOBILE_MONEY, CASH]
+        external_ref:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: "^[A-Za-z0-9!@#_-]+$"
+    PaymentLine:
+      type: object
+      required: [amount, channel, external_ref]
+      properties:
+        assessment_id:
+          type: integer
+          nullable: true
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.01
+        currency:
+          type: string
+          enum: [KES, USD, SOS]
+          default: KES
+        channel:
+          type: string
+          enum: [BANK, MOBILE_MONEY, CASH]
+        external_ref:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: "^[A-Za-z0-9!@#_-]+$"
+    PaymentBatchSummary:
+      type: object
+      required: [received, accepted, rejected, reasons]
+      properties:
+        received:
+          type: integer
+        accepted:
+          type: integer
+        rejected:
+          type: integer
+        idempotent_replay:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [external_ref, reason]
+            properties:
+              record_index:
+                type: integer
+              external_ref:
+                type: string
+              reason:
+                type: string
+security:
+  - sessionCookie: []

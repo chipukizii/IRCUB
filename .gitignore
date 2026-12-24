@@ -1,0 +1,52 @@
+# Local environment files and secrets; keep sanitized example templates.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Private keys and local credential files.
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+service-account*.json
+
+# Python environments, bytecode, and test artifacts.
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local databases and generated user/static files.
+*.sqlite3
+*.sqlite
+*.db
+media/
+uploads/
+staticfiles/
+
+# Node dependencies, build output, and logs.
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Operating-system files.
+.DS_Store
+Thumbs.db
