@@ -24,6 +24,13 @@ CSRF HTML response normally indicates an origin/trusted-origin mismatch or a
 missing CSRF cookie/header, while a JSON `Invalid username or password` response
 indicates the request reached authentication.
 
+For Vercel deployment, keep API traffic same-origin through `vercel.json`.
+Requests to `/api/*` are rewritten to the Render backend. If
+`VITE_API_BASE_URL` is set to the Render backend URL, the production frontend
+also routes that URL through the same-origin proxy. Remove stale variables or
+redeploy after changing them, and verify DevTools requests are under
+`https://ircub.vercel.app/api/` rather than directly under Render.
+
 ## Workflows
 
 - Dashboard: revenue and water-billing summaries, per-currency targets/trends, labelled forecast, and operational alerts.

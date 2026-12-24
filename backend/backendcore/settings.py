@@ -219,7 +219,6 @@ _CORS_DEFAULT_ORIGINS = (
     "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
     "https://ircub.vercel.app",
-    "https://ircub-backend.onrender.com",
 )
 _CORS_ENV_ORIGINS = [
     origin.strip()
@@ -227,7 +226,10 @@ _CORS_ENV_ORIGINS = [
     if origin.strip()
 ]
 CORS_ALLOWED_ORIGINS = tuple(dict.fromkeys((*_CORS_DEFAULT_ORIGINS, *_CORS_ENV_ORIGINS)))
-CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
+# The browser-facing frontend origin is normally the Vercel host. API proxy
+# deployments can keep cookies same-origin and still need explicit trusted
+# origins when Django receives CORS/CSRF requests directly.
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys((*CORS_ALLOWED_ORIGINS, "https://ircub-backend.onrender.com")))
 API_RATE_LIMITS = {
     "default": (300, 60),
     "/api/auth/login/": (10, 60),
