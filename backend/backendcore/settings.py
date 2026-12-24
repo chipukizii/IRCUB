@@ -40,6 +40,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "backendcore.middleware.SimpleCorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -101,7 +102,7 @@ elif os.environ.get("DATABASE_URL", "").strip():
     DATABASES = {
         "default": dj_database_url.parse(
             os.environ["DATABASE_URL"].strip(),
-            conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+            conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "300")),
             conn_health_checks=True,
         )
     }
@@ -125,22 +126,39 @@ else:
     if not DEBUG and not DATABASES["default"]["PASSWORD"]:
         raise RuntimeError("DB_PASSWORD must be configured when DEBUG is disabled.")
 
-# Caching configuration (Q5: System Performance). Compose and deployments can
-# select Redis; LocMemCache remains the safe fallback for a bare local run.
+# Caching configuration (Q5: System Performance).
+# Automatically uses Redis when REDIS_URL or DJANGO_CACHE_LOCATION (redis:// / rediss://)
+# is provided; falls back to LocMemCache for bare local runs.
+_REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+_CACHE_LOCATION = _REDIS_URL or os.environ.get("DJANGO_CACHE_LOCATION", "ircub-revenue-cache").strip()
+_DEFAULT_CACHE_BACKEND = (
+    "django.core.cache.backends.redis.RedisCache"
+    if _CACHE_LOCATION.startswith(("redis://", "rediss://"))
+    else "django.core.cache.backends.locmem.LocMemCache"
+)
+_CACHE_BACKEND = os.environ.get("DJANGO_CACHE_BACKEND", _DEFAULT_CACHE_BACKEND)
+
 CACHES = {
     "default": {
-        "BACKEND": os.environ.get(
-            "DJANGO_CACHE_BACKEND",
-            "django.core.cache.backends.locmem.LocMemCache",
-        ),
-        "LOCATION": os.environ.get("DJANGO_CACHE_LOCATION", "ircub-revenue-cache"),
+        "BACKEND": _CACHE_BACKEND,
+        "LOCATION": _CACHE_LOCATION,
         "TIMEOUT": 300,
-        "OPTIONS": {
-            "socket_connect_timeout": 1,
-            "socket_timeout": 1,
-        },
+        **(
+            {
+                "OPTIONS": {
+                    "socket_connect_timeout": 2,
+                    "socket_timeout": 2,
+                }
+            }
+            if _CACHE_BACKEND.endswith("RedisCache")
+            else {}
+        ),
     }
 }
+
+# Store sessions in cache (Redis) backed by DB to eliminate a remote Postgres
+# round-trip on every authenticated API request.
+SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
 # Configurable tariff rates; business logic does not embed tariff values.
 WATER_TARIFF_CONFIG = {
