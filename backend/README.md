@@ -301,7 +301,7 @@ maximum `100`) and return bounded pagination metadata.
 | Reporting and targets | `/api/reports/revenue-summary/`, `/api/dashboard/summary/`, `/api/dashboard/forecast/`, `/api/dashboard/alerts/`, `/api/dashboard/targets/` |
 | Audit | `GET /api/audit/` |
 
-The complete OpenAPI 3 contract is in `openapi.yaml`.
+The complete OpenAPI 3 contract is in `openapi.yaml`. Additional submission artifacts at the repository root include `ERD.md` (Mermaid entity-relationship diagram) and `ircub_postman_collection.json` (Postman v2.1 collection).
 
 ## Validation and tests
 
@@ -314,11 +314,20 @@ python manage.py test
 Run these with the selected local database available. For SQLite testing,
 explicitly set `DB_ENGINE=django.db.backends.sqlite3`; for the recommended
 PostgreSQL path, start the Compose stack and run the commands inside `backend`.
-The test command runs the complete Django suite across the accounts, audit,
-backendcore, billing, dashboard, payers, payments, reconciliation, and revenue
-apps. It covers shared parsing, validation, and pagination; role and audit
-workflows; payer duplicate handling; payment and FMIS behavior; and water
-billing and reporting.
+The test command runs **71 automated Django tests** across all 9 domain apps
+(alongside **5 frontend unit tests** via `npm test` in `frontend/`):
+
+| App / Suite | Coverage Summary |
+| --- | --- |
+| `accounts.tests` | Login by username/email, password policy, role name validation, role permission seeding, cached role choices, idempotent `seed_demo_data` |
+| `audit.tests` | Tamper-evident audit logging, actor snapshots, read-only audit API access |
+| `backendcore.tests` | Request JSON parsing, bounded pagination, rate limiting, security headers |
+| `billing.tests` | Tiered water bill & 5-digit rollover/estimated reading calculations, billing cycle anomaly review & segregation of duties, parallel payment batching, HMAC & Idempotency-Key conflict handling, duplicate payer flagging, channel statement replay protection, cache invalidation |
+| `dashboard.tests` | Month windowing, collections vs. targets, linear regression forecast, anomaly alerts |
+| `payers.tests` | Payer creation, TIN uniqueness, duplicate detection & review workflow, customer self-service isolation |
+| `payments.tests` | Multi-currency FX snapshots, mock exchange rate validation, 3x retry status checks, two-person payment reversals |
+| `reconciliation.tests` | Balanced multi-currency FMIS journals, 3x backoff retries, double-post prevention, reversal journals |
+| `revenue.tests` | Revenue type & GL mapping validation, effective date configuration |
 
 ## Operational limits and next work
 

@@ -801,7 +801,7 @@ class PaymentValidationConcurrencyAndApiTests(TransactionTestCase):
         role_response = client.post(
             "/api/admin/roles/",
             data=json.dumps({
-                "name": "Custom Finance Auditor",
+                "name": "Finance Auditor",
                 "permissions": ["payments.view_payment"],
             }),
             content_type="application/json",
@@ -809,7 +809,7 @@ class PaymentValidationConcurrencyAndApiTests(TransactionTestCase):
         )
         self.assertEqual(role_response.status_code, 200)
         self.assertTrue(
-            Group.objects.get(name="Custom Finance Auditor").permissions.filter(
+            Group.objects.get(name="Finance Auditor").permissions.filter(
                 codename="view_payment"
             ).exists()
         )

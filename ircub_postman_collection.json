@@ -1,0 +1,231 @@
+{
+  "info": {
+    "_postman_id": "a186438f-d256-4881-8782-cced0d528d6c",
+    "name": "IRCUB Revenue & Utility Billing API",
+    "description": "Postman collection for the IRCUB POC (Django + React). Base URL defaults to http://127.0.0.1:8000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "csrfToken", "value": "" },
+    { "key": "demoPassword", "value": "DemoPass123!" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & RBAC",
+      "item": [
+        {
+          "name": "Get CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.csrf_token) pm.collectionVariables.set('csrfToken', data.csrf_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/csrf/" }
+        },
+        {
+          "name": "Login (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRFToken", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"ircub_demo_admin\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login/"
+          }
+        },
+        {
+          "name": "Current User (/me)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me/" }
+        },
+        {
+          "name": "List Roles",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/roles/" }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-CSRFToken", "value": "{{csrfToken}}" }],
+            "url": "{{baseUrl}}/api/auth/logout/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Payers & Duplicates",
+      "item": [
+        {
+          "name": "Search Payers",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/payers/search/?q=DEMO" }
+        },
+        {
+          "name": "Create Payer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRFToken", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payer_type\": \"INDIVIDUAL\",\n  \"full_name\": \"Amina Hassan\",\n  \"tin\": \"TIN9001\",\n  \"phone\": \"254712345678\",\n  \"email\": \"amina@example.test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/payers/"
+          }
+        },
+        {
+          "name": "List Duplicate Flags",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/payers/duplicates/" }
+        },
+        {
+          "name": "Customer Self-Service (/me)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/payers/me/" }
+        }
+      ]
+    },
+    {
+      "name": "3. Revenue & Assessments",
+      "item": [
+        {
+          "name": "List Revenue Types",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/revenue-types/" }
+        },
+        {
+          "name": "List Assessments",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/assessments/" }
+        },
+        {
+          "name": "Create Assessment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRFToken", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payer_id\": 1,\n  \"revenue_code\": \"DEMO_WATER\",\n  \"amount_due\": \"500.00\",\n  \"currency\": \"KES\",\n  \"due_date\": \"2027-02-01\"\n}"
+            },
+            "url": "{{baseUrl}}/api/assessments/create/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Water Billing",
+      "item": [
+        {
+          "name": "List Water Accounts",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/water/accounts/" }
+        },
+        {
+          "name": "List Billing Cycles",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/water/cycles/" }
+        },
+        {
+          "name": "Customer Water Statement",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/water/statements/1/" }
+        }
+      ]
+    },
+    {
+      "name": "5. Payments & Channel Reconciliation",
+      "item": [
+        {
+          "name": "Get Mock Exchange Rates",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/payments/exchange-rates/" }
+        },
+        {
+          "name": "Capture Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRFToken", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payer_id\": 1,\n  \"revenue_code\": \"DEMO_WATER\",\n  \"currency\": \"KES\",\n  \"lines\": [\n    {\n      \"amount\": \"250.00\",\n      \"channel\": \"MOBILE_MONEY\",\n      \"external_ref\": \"PM-DEMO-001\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/payments/capture/"
+          }
+        },
+        {
+          "name": "Payment Webhook Callback (HMAC + Idempotency)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Signature", "value": "<hmac-sha256-of-timestamp.body>" },
+              { "key": "X-Timestamp", "value": "<unix-epoch-seconds>" },
+              { "key": "Idempotency-Key", "value": "idem-postman-001" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payer_id\": 1,\n  \"revenue_code\": \"DEMO_WATER\",\n  \"amount\": \"100.00\",\n  \"currency\": \"KES\",\n  \"channel\": \"BANK\",\n  \"external_ref\": \"CB-POSTMAN-001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/payments/callback/"
+          }
+        },
+        {
+          "name": "Daily Channel Reconciliation",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/payments/reconciliation/daily/" }
+        }
+      ]
+    },
+    {
+      "name": "6. FMIS Reconciliation",
+      "item": [
+        {
+          "name": "Post Daily FMIS Journal",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRFToken", "value": "{{csrfToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"date\": \"2026-12-24\"\n}" },
+            "url": "{{baseUrl}}/api/fmis/post-daily/"
+          }
+        },
+        {
+          "name": "List FMIS Batches",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/fmis/batches/" }
+        }
+      ]
+    },
+    {
+      "name": "7. Dashboard & Audit",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/summary/" }
+        },
+        {
+          "name": "Dashboard Forecast (Linear Regression)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/forecast/" }
+        },
+        {
+          "name": "Dashboard Anomaly Alerts",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/alerts/" }
+        },
+        {
+          "name": "Audit Log",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/audit/" }
+        }
+      ]
+    }
+  ]
+}
