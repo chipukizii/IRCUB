@@ -17,9 +17,13 @@ if not DEBUG and SECRET_KEY == "dev-only-change-before-deployment":
     raise RuntimeError("DJANGO_SECRET_KEY must be configured when DEBUG is disabled.")
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for host in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,ircub-backend.onrender.com"
+    ).split(",")
     if host.strip()
 ]
+if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 
 INSTALLED_APPS = [
     "django.contrib.admin",
