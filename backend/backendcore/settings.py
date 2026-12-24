@@ -213,14 +213,20 @@ PAYMENT_WEBHOOK_SECRET = os.environ.get(
 if not DEBUG and PAYMENT_WEBHOOK_SECRET == "dev-only-payment-webhook-secret":
     raise RuntimeError("PAYMENT_WEBHOOK_SECRET must be configured when DEBUG is disabled.")
 SUPPORTED_CURRENCIES = ("KES", "USD", "SOS")
-CORS_ALLOWED_ORIGINS = tuple(
-    origin.strip()
-    for origin in os.environ.get(
-        "CORS_ALLOWED_ORIGINS",
-        "http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,https://ircub.vercel.app,https://ircub-backend.onrender.com",
-    ).split(",")
-    if origin.strip()
+_CORS_DEFAULT_ORIGINS = (
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+    "https://ircub.vercel.app",
+    "https://ircub-backend.onrender.com",
 )
+_CORS_ENV_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+CORS_ALLOWED_ORIGINS = tuple(dict.fromkeys((*_CORS_DEFAULT_ORIGINS, *_CORS_ENV_ORIGINS)))
 CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
 API_RATE_LIMITS = {
     "default": (300, 60),

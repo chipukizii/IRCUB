@@ -253,9 +253,18 @@ export function isReceipt(data: unknown): data is Receipt {
 /** Obtain a current CSRF token before making any session-authenticated change. */
 async function csrfToken(): Promise<string> {
   const response = await fetch(`${API_BASE_URL}/api/auth/csrf/`, { credentials: 'include' })
-  const data = (await response.json()) as { csrf_token?: string; error?: string }
+  const text = await response.text()
+  let data: { csrf_token?: string; error?: string } = {}
+  try {
+    data = JSON.parse(text) as { csrf_token?: string; error?: string }
+  } catch {
+    data = {}
+  }
   if (!response.ok || !data.csrf_token) {
-    throw new Error(data.error ?? 'Could not initialize a secure session. Check the backend connection.')
+    throw new Error(
+      data.error ??
+      `CSRF initialization failed (${response.status})${text ? `: ${text.slice(0, 160).replace(/<[^>]*>/g, ' ').trim()}` : '.'}`,
+    )
   }
   return data.csrf_token
 }
@@ -288,10 +297,34 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers,
     credentials: 'include',
   })
-  const data: unknown = await response.json().catch(() => ({}))
+  const text = await response.text()
+  let data: unknown = {}
+  try {
+    data = JSON.parse(text) as unknown
+  } catch {
+    data = {}
+  }
   if (!response.ok) {
-    const message = messageFrom(data, response.status)
-    throw new ApiError(response.status === 403 ? `Access denied: ${message}` : message, response.status, data)
+    const plainResponse = text
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 220)
+    const hasJsonBody =
+      typeof data === 'object' &&
+      data !== null &&
+      !Array.isArray(data) &&
+      Object.keys(data).length > 0
+    const message = hasJsonBody
+      ? messageFrom(data, response.status)
+      : plainResponse || `Request failed (${response.status}).`
+    throw new ApiError(
+      response.status === 403
+        ? `Access denied (403): ${message}`
+        : message,
+      response.status,
+      data,
+    )
   }
   return data as T
 }

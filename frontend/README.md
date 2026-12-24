@@ -16,6 +16,14 @@ Responsive React/Vite workspace for the IRCUB modular-monolith backend. Navigati
 
 The app uses Django session cookies and obtains a fresh CSRF token before each state-changing request. Set `VITE_API_BASE_URL` in a local `.env` file when the API is hosted somewhere other than `http://localhost:8000`.
 
+For local development, keep the frontend and API origins in Django's
+`CORS_ALLOWED_ORIGINS`/`CSRF_TRUSTED_ORIGINS` configuration. The backend also
+includes `http://localhost:5173` and `http://127.0.0.1:5173` as local defaults.
+If login returns 403, inspect the login response in browser DevTools: a Django
+CSRF HTML response normally indicates an origin/trusted-origin mismatch or a
+missing CSRF cookie/header, while a JSON `Invalid username or password` response
+indicates the request reached authentication.
+
 ## Workflows
 
 - Dashboard: revenue and water-billing summaries, per-currency targets/trends, labelled forecast, and operational alerts.
