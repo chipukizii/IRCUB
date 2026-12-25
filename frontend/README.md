@@ -30,10 +30,10 @@ Requests to `/api/*` are rewritten to the Render backend. If
 same-origin `/api` routing. Verify DevTools requests are under
 `https://ircub.vercel.app/api/` rather than directly under Render.
 
-For a monorepo deployment with the Vercel project root set to the repository
-root, use the root `vercel.json`. If Vercel's root directory is set to
-`frontend`, use `frontend/vercel.json`. The two configurations provide the same
-rewrite; do not configure both to point at different API hosts.
+Use the monorepo with Vercel Root Directory set to `frontend`. In this layout,
+the deployed project uses `frontend/vercel.json`; the repository-root
+`vercel.json` is not used. Do not keep competing configurations for the
+frontend-root project.
 
 ## Workflows
 
