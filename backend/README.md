@@ -37,6 +37,11 @@ implementations live in their owning domain apps.
 
 ## Local development
 
+The React development server proxies `/api/*` to the Django server on
+`http://localhost:8000`. Browser requests therefore stay same-origin at
+`http://localhost:5173/api/*`, avoiding direct frontend/backend CORS and
+third-party-cookie session handling during normal local development.
+
 ### PostgreSQL with Docker Compose (recommended)
 
 From the project root (the directory containing `docker-compose.yml`):

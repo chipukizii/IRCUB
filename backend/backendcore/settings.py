@@ -18,7 +18,8 @@ if not DEBUG and SECRET_KEY == "dev-only-change-before-deployment":
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
-        "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,ircub-backend.onrender.com"
+        "DJANGO_ALLOWED_HOSTS",
+        "localhost,127.0.0.1,ircub-backend.onrender.com,ircub.vercel.app",
     ).split(",")
     if host.strip()
 ]

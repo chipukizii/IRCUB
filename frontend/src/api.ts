@@ -1,26 +1,7 @@
-const isLocalHost =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1')
-
-const configuredApiBaseUrl =
-  (import.meta.env.VITE_API_BASE_URL?.trim() || '').replace(/\/+$/, '')
-const configuredApiHost = (() => {
-  if (!configuredApiBaseUrl) return ''
-  try {
-    return new URL(configuredApiBaseUrl).hostname.toLowerCase()
-  } catch {
-    return ''
-  }
-})()
-const shouldUseVercelProxy =
-  typeof window !== 'undefined' &&
-  !isLocalHost &&
-  (!configuredApiBaseUrl || configuredApiHost === 'ircub-backend.onrender.com')
-const DEFAULT_API_BASE_URL = isLocalHost ? 'http://localhost:8000' : ''
-const API_BASE_URL = shouldUseVercelProxy
-  ? ''
-  : (configuredApiBaseUrl || DEFAULT_API_BASE_URL).replace(/\/$/, '')
+// Both development (Vite proxy) and production (Vercel rewrite) keep API calls
+// same-origin. This avoids browser CORS/third-party-cookie differences and
+// lets Django CSRF cookies be issued for the site the user is actually using.
+const API_BASE_URL = ''
 
 export type Page<T> = {
   results: T[]

@@ -14,7 +14,7 @@ Responsive React/Vite workspace for the IRCUB modular-monolith backend. Navigati
 
 3. Open `http://localhost:5173` and sign in with a backend user.
 
-The app uses Django session cookies and obtains a fresh CSRF token before each state-changing request. Set `VITE_API_BASE_URL` in a local `.env` file when the API is hosted somewhere other than `http://localhost:8000`.
+The app uses Django session cookies and obtains a fresh CSRF token before each state-changing request. Local development and deployed builds use same-origin `/api` proxying: Vite forwards `/api/*` to `http://localhost:8000`, and Vercel rewrites `/api/*` to the backend deployment. No `VITE_API_BASE_URL` override is required.
 
 For local development, keep the frontend and API origins in Django's
 `CORS_ALLOWED_ORIGINS`/`CSRF_TRUSTED_ORIGINS` configuration. The backend also
@@ -26,10 +26,14 @@ indicates the request reached authentication.
 
 For Vercel deployment, keep API traffic same-origin through `vercel.json`.
 Requests to `/api/*` are rewritten to the Render backend. If
-`VITE_API_BASE_URL` is set to the Render backend URL, the production frontend
-also routes that URL through the same-origin proxy. Remove stale variables or
-redeploy after changing them, and verify DevTools requests are under
+`VITE_API_BASE_URL` is present in Vercel, remove it; the frontend always uses
+same-origin `/api` routing. Verify DevTools requests are under
 `https://ircub.vercel.app/api/` rather than directly under Render.
+
+For a monorepo deployment with the Vercel project root set to the repository
+root, use the root `vercel.json`. If Vercel's root directory is set to
+`frontend`, use `frontend/vercel.json`. The two configurations provide the same
+rewrite; do not configure both to point at different API hosts.
 
 ## Workflows
 
