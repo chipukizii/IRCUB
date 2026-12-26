@@ -42,6 +42,35 @@ The React development server proxies `/api/*` to the Django server on
 `http://localhost:5173/api/*`, avoiding direct frontend/backend CORS and
 third-party-cookie session handling during normal local development.
 
+## Render production deployment
+
+Deploy the backend as a Docker Web Service with **Root Directory `backend`**
+and Dockerfile `Dockerfile`. Configure a PostgreSQL database and at least these
+environment variables:
+
+```text
+DJANGO_DEBUG=false
+DJANGO_SECRET_KEY=<strong-random-secret>
+DATABASE_URL=<Render PostgreSQL connection URL>
+DJANGO_ALLOWED_HOSTS=<backend hostname>
+CORS_ALLOWED_ORIGINS=<frontend Render origin>
+CSRF_TRUSTED_ORIGINS=<frontend Render origin>
+SESSION_COOKIE_SECURE=true
+CSRF_COOKIE_SECURE=true
+SESSION_COOKIE_SAMESITE=Lax
+CSRF_COOKIE_SAMESITE=Lax
+PAYMENT_WEBHOOK_SECRET=<strong-random-secret>
+DEMO_USER_PASSWORD=<strong-demo-only-password>
+```
+
+The Docker startup command migrates, collects static files, seeds roles, and
+runs Gunicorn. Deploy the frontend separately as a Docker Web Service with
+Root Directory `frontend`. Its Nginx configuration should proxy `/api/*` to
+the backend URL; the browser should call the frontend origin, not the backend
+directly. In this same-origin proxy layout, frontend/backend CORS is not needed
+for normal browser API calls, although Django's trusted origins should still
+include the frontend Render origin for CSRF/proxy requests.
+
 ### PostgreSQL with Docker Compose (recommended)
 
 From the project root (the directory containing `docker-compose.yml`):

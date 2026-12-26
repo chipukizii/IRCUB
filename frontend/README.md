@@ -24,22 +24,12 @@ CSRF HTML response normally indicates an origin/trusted-origin mismatch or a
 missing CSRF cookie/header, while a JSON `Invalid username or password` response
 indicates the request reached authentication.
 
-For Vercel deployment, keep API traffic same-origin through `vercel.json`.
-Requests to `/api/*` are rewritten to the Render backend. If
-`VITE_API_BASE_URL` is present in Vercel, remove it; the frontend always uses
-same-origin `/api` routing. Verify DevTools requests are under
-`https://ircub.vercel.app/api/` rather than directly under Render.
-
-If `/api/auth/csrf/` returns HTTP 200 with HTML (including Render's service
-waking/loading page), the frontend reports that the endpoint did not return
-Django JSON. Check proxy deployment and wait for Render to finish starting
-before retrying login. Do not treat the HTML response as a CSRF token.
-
-Use the monorepo with Vercel Root Directory unset (repository root). In this
-layout, the deployed project uses the repository-root `vercel.json`, builds
-`frontend`, and serves `frontend/dist`. Do not set the Vercel Root Directory
-to `frontend` for this configuration: doing so can prevent Vercel from loading
-the repository-root proxy configuration.
+For Render deployment, use the frontend Docker/Nginx Web Service and backend
+Docker Web Service described below. This keeps browser `/api/*` requests
+same-origin on the frontend Render domain; Nginx forwards them to the backend.
+Do not add `VITE_API_BASE_URL` to the frontend Render environment. If
+`/api/auth/csrf/` returns HTML (including a service-loading page), it is not a
+Django CSRF response; wait for the backend and verify Nginx proxy routing.
 
 ## Workflows
 
@@ -67,3 +57,30 @@ npm.cmd run lint
 Customer and staff forms mirror the server-side field boundaries. Pasting is
 allowed; values are validated before submission and rejected by the API if
 they do not match the same rules.
+
+## Render Docker deployment
+
+Create two Docker Web Services from the same repository:
+
+1. **Backend**
+   - Root Directory: `backend`
+   - Dockerfile: `Dockerfile`
+   - Configure PostgreSQL, secret, allowed hosts, cache/database variables,
+     and HTTPS cookie settings described in the backend README.
+
+2. **Frontend**
+   - Root Directory: `frontend`
+   - Dockerfile: `Dockerfile`
+   - Set no `VITE_API_BASE_URL`.
+   - Set `BACKEND_URL` only if the Nginx template is changed to consume it.
+     The included template currently targets
+     `https://ircub-backend.onrender.com`.
+
+The frontend Docker image serves Vite's build with Nginx and proxies `/api/*`
+to the backend. After deployment, test the frontend URL:
+
+```text
+https://FRONTEND.onrender.com/api/auth/csrf/
+```
+
+It should return Django JSON, not the React app or Render loading HTML.

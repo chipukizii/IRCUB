@@ -6,11 +6,26 @@ const isLocalHost =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' ||
     window.location.hostname === '127.0.0.1')
+const configuredApiHost = (() => {
+  if (!configuredApiBaseUrl || configuredApiBaseUrl.startsWith('/')) return ''
+  try {
+    return new URL(configuredApiBaseUrl).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+})()
+const shouldIgnoreConfiguredProductionOrigin =
+  !isLocalHost &&
+  (!configuredApiBaseUrl ||
+    configuredApiBaseUrl.startsWith('/') ||
+    configuredApiHost === 'ircub.vercel.app' ||
+    configuredApiHost.endsWith('.vercel.app'))
 const API_BASE_URL =
-  configuredApiBaseUrl ||
-  (typeof window !== 'undefined' && !isLocalHost
-    ? 'https://ircub-backend.onrender.com'
-    : '')
+  isLocalHost
+    ? configuredApiBaseUrl
+    : shouldIgnoreConfiguredProductionOrigin
+      ? 'https://ircub-backend.onrender.com'
+      : configuredApiBaseUrl
 
 export type Page<T> = {
   results: T[]
