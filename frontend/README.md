@@ -30,10 +30,16 @@ Requests to `/api/*` are rewritten to the Render backend. If
 same-origin `/api` routing. Verify DevTools requests are under
 `https://ircub.vercel.app/api/` rather than directly under Render.
 
-Use the monorepo with Vercel Root Directory set to `frontend`. In this layout,
-the deployed project uses `frontend/vercel.json`; the repository-root
-`vercel.json` is not used. Do not keep competing configurations for the
-frontend-root project.
+If `/api/auth/csrf/` returns HTTP 200 with HTML (including Render's service
+waking/loading page), the frontend reports that the endpoint did not return
+Django JSON. Check proxy deployment and wait for Render to finish starting
+before retrying login. Do not treat the HTML response as a CSRF token.
+
+Use the monorepo with Vercel Root Directory unset (repository root). In this
+layout, the deployed project uses the repository-root `vercel.json`, builds
+`frontend`, and serves `frontend/dist`. Do not set the Vercel Root Directory
+to `frontend` for this configuration: doing so can prevent Vercel from loading
+the repository-root proxy configuration.
 
 ## Workflows
 

@@ -1,8 +1,0 @@
-{
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://ircub-backend.onrender.com/api/:path*"
-    }
-  ]
-}

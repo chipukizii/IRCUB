@@ -47,7 +47,11 @@ def _group_audit_state(group) -> dict:
 @require_GET
 def csrf_cookie_view(request: HttpRequest) -> JsonResponse:
     """Issue a CSRF cookie and token before browser clients submit session-authenticated requests."""
-    return JsonResponse({"csrf_token": get_token(request)})
+    response = JsonResponse({"csrf_token": get_token(request)})
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response
 
 
 @require_POST

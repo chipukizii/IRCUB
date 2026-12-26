@@ -246,8 +246,18 @@ export function isReceipt(data: unknown): data is Receipt {
 
 /** Obtain a current CSRF token before making any session-authenticated change. */
 async function csrfToken(): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/csrf/`, { credentials: 'include' })
+  const response = await fetch(`${API_BASE_URL}/api/auth/csrf/`, {
+    credentials: 'include',
+    cache: 'no-store',
+  })
   const text = await response.text()
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+  if (contentType.includes('text/html') || text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+    throw new Error(
+      `CSRF endpoint returned HTML instead of JSON (${response.status}). ` +
+      'Check that /api is proxied/rewritten to the Django backend and that Render is awake.',
+    )
+  }
   let data: { csrf_token?: string; error?: string } = {}
   try {
     data = JSON.parse(text) as { csrf_token?: string; error?: string }
