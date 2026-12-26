@@ -2,7 +2,15 @@
 // direct cross-origin development or fallback deployments (for example Render).
 const configuredApiBaseUrl =
   (import.meta.env.VITE_API_BASE_URL?.trim() || '').replace(/\/+$/, '')
-const API_BASE_URL = configuredApiBaseUrl
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1')
+const API_BASE_URL =
+  configuredApiBaseUrl ||
+  (typeof window !== 'undefined' && !isLocalHost
+    ? 'https://ircub-backend.onrender.com'
+    : '')
 
 export type Page<T> = {
   results: T[]
