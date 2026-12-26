@@ -1,7 +1,8 @@
-// Both development (Vite proxy) and production (Vercel rewrite) keep API calls
-// same-origin. This avoids browser CORS/third-party-cookie differences and
-// lets Django CSRF cookies be issued for the site the user is actually using.
-const API_BASE_URL = ''
+// Prefer a same-origin `/api` proxy. A configured VITE_API_BASE_URL enables
+// direct cross-origin development or fallback deployments (for example Render).
+const configuredApiBaseUrl =
+  (import.meta.env.VITE_API_BASE_URL?.trim() || '').replace(/\/+$/, '')
+const API_BASE_URL = configuredApiBaseUrl
 
 export type Page<T> = {
   results: T[]

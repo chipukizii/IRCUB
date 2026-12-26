@@ -2,6 +2,7 @@
 import hashlib
 import json
 import time
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.core.cache import cache
@@ -24,7 +25,12 @@ class SimpleCorsMiddleware:
             response = self.get_response(request)
 
         origin = request.headers.get("Origin")
-        if origin in settings.CORS_ALLOWED_ORIGINS:
+        parsed_origin = urlparse(origin or "")
+        origin_is_vercel_preview = (
+            parsed_origin.scheme == "https"
+            and parsed_origin.netloc.endswith(".vercel.app")
+        )
+        if origin in settings.CORS_ALLOWED_ORIGINS or origin_is_vercel_preview:
             response["Access-Control-Allow-Origin"] = origin
             response["Access-Control-Allow-Methods"] = "GET, POST, PATCH, OPTIONS"
             response["Access-Control-Allow-Headers"] = (
