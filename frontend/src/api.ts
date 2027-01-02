@@ -268,18 +268,52 @@ export function isReceipt(data: unknown): data is Receipt {
   )
 }
 
+function friendlyStatusMessage(status: number): string {
+  switch (status) {
+    case 400:
+    case 422:
+      return 'Please check the information you entered and try again.'
+    case 401:
+      return 'Your session has expired or your sign-in details are incorrect. Please sign in again.'
+    case 403:
+      return 'You do not have permission to perform this action.'
+    case 404:
+      return 'The requested record could not be found.'
+    case 409:
+      return 'This action conflicts with an existing record. Please refresh and try again.'
+    case 413:
+      return 'The uploaded file is too large. Please choose a smaller file.'
+    case 429:
+      return 'You are sending requests too quickly. Please wait a moment and try again.'
+    default:
+      return status >= 500
+        ? 'The service is temporarily unavailable. Please try again in a few moments.'
+        : 'Something went wrong while processing your request. Please try again.'
+  }
+}
+
 /** Obtain a current CSRF token before making any session-authenticated change. */
 async function csrfToken(): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/csrf/`, {
-    credentials: 'include',
-    cache: 'no-store',
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/api/auth/csrf/`, {
+      credentials: 'include',
+      cache: 'no-store',
+    })
+  } catch {
+    throw new ApiError(
+      'Unable to reach the server right now. Please check your connection and try again.',
+      0,
+      {},
+    )
+  }
   const text = await response.text()
   const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
   if (contentType.includes('text/html') || text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
-    throw new Error(
-      `CSRF endpoint returned HTML instead of JSON (${response.status}). ` +
-      'Check that /api is proxied/rewritten to the Django backend and that Render is awake.',
+    throw new ApiError(
+      'The server is waking up or temporarily unavailable. Please wait a moment and try again.',
+      response.status,
+      {},
     )
   }
   let data: { csrf_token?: string; error?: string } = {}
@@ -289,9 +323,10 @@ async function csrfToken(): Promise<string> {
     data = {}
   }
   if (!response.ok || !data.csrf_token) {
-    throw new Error(
-      data.error ??
-      `CSRF initialization failed (${response.status})${text ? `: ${text.slice(0, 160).replace(/<[^>]*>/g, ' ').trim()}` : '.'}`,
+    throw new ApiError(
+      data.error ?? friendlyStatusMessage(response.status),
+      response.status,
+      data,
     )
   }
   return data.csrf_token
@@ -300,17 +335,32 @@ async function csrfToken(): Promise<string> {
 function messageFrom(data: unknown, status: number): string {
   if (typeof data === 'object' && data !== null) {
     const body = data as Record<string, unknown>
-    if (typeof body.error === 'string') return body.error
-    if (typeof body.detail === 'string') return body.detail
-    if (typeof body.last_error === 'string' && body.last_error) return body.last_error
-    if (Array.isArray(body.errors)) return body.errors.map(String).join(' ')
+    if (typeof body.error === 'string' && body.error.trim()) return body.error
+    if (typeof body.detail === 'string' && body.detail.trim()) return body.detail
+    if (typeof body.message === 'string' && body.message.trim()) return body.message
+    if (typeof body.last_error === 'string' && body.last_error.trim()) return body.last_error
+    if (Array.isArray(body.reasons) && body.reasons.length > 0) {
+      const reasonMessages = body.reasons
+        .map((item) => {
+          if (typeof item === 'object' && item !== null && 'reason' in item) {
+            return String((item as { reason?: unknown }).reason ?? '')
+          }
+          return String(item)
+        })
+        .filter(Boolean)
+      if (reasonMessages.length > 0) return reasonMessages.join(' ')
+    }
+    if (Array.isArray(body.errors) && body.errors.length > 0) {
+      return body.errors.map(String).join(' ')
+    }
     if (typeof body.errors === 'object' && body.errors !== null) {
-      return Object.entries(body.errors)
+      const entries = Object.entries(body.errors)
         .map(([field, message]) => `${field}: ${Array.isArray(message) ? message.join(', ') : String(message)}`)
-        .join(' ')
+        .filter(Boolean)
+      if (entries.length > 0) return entries.join(' ')
     }
   }
-  return `Request failed (${status}).`
+  return friendlyStatusMessage(status)
 }
 
 /** Send credentialed API requests and expose backend failures as readable errors. */
@@ -320,11 +370,20 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json')
   if (options.method && options.method !== 'GET') headers.set('X-CSRFToken', await csrfToken())
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+    })
+  } catch {
+    throw new ApiError(
+      'Unable to reach the server right now. Please check your connection and try again.',
+      0,
+      {},
+    )
+  }
   const text = await response.text()
   let data: unknown = {}
   try {
@@ -333,26 +392,24 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     data = {}
   }
   if (!response.ok) {
-    const plainResponse = text
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 220)
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+    const isHtml =
+      contentType.includes('text/html') ||
+      text.trim().startsWith('<!DOCTYPE') ||
+      text.trim().startsWith('<html')
     const hasJsonBody =
       typeof data === 'object' &&
       data !== null &&
       !Array.isArray(data) &&
       Object.keys(data).length > 0
+    const plainResponse =
+      !isHtml && response.status < 500 && response.status !== 403
+        ? text.replace(/\s+/g, ' ').trim().slice(0, 220)
+        : ''
     const message = hasJsonBody
       ? messageFrom(data, response.status)
-      : plainResponse || `Request failed (${response.status}).`
-    throw new ApiError(
-      response.status === 403
-        ? `Access denied (403): ${message}`
-        : message,
-      response.status,
-      data,
-    )
+      : plainResponse || friendlyStatusMessage(response.status)
+    throw new ApiError(message, response.status, data)
   }
   return data as T
 }
