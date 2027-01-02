@@ -201,11 +201,13 @@ function AppFrame({
   )
 }
 
+const TAB_AUTH_KEY = 'ircub_tab_authenticated'
+
 function App() {
   const [user, setUser] = useState<User | null>(null)
   const [view, setView] = useState<View>('dashboard')
   const [navigationOpen, setNavigationOpen] = useState(false)
-  const [sessionLoading, setSessionLoading] = useState(true)
+  const [sessionLoading, setSessionLoading] = useState(() => Boolean(sessionStorage.getItem(TAB_AUTH_KEY)))
   const [sessionError, setSessionError] = useState('')
 
   useEffect(() => {
@@ -228,9 +230,11 @@ function App() {
   }, [navigationOpen])
 
   useEffect(() => {
+    if (!sessionStorage.getItem(TAB_AUTH_KEY)) return
     api.currentUser()
       .then(({ user: current }) => setUser(current))
       .catch((reason: unknown) => {
+        sessionStorage.removeItem(TAB_AUTH_KEY)
         if (!(reason instanceof ApiError && reason.status === 401)) {
           setSessionError(reason instanceof Error ? reason.message : 'Could not restore your session.')
         }
@@ -251,6 +255,7 @@ function App() {
     } catch (reason) {
       setSessionError(reason instanceof Error ? reason.message : 'Could not end the session cleanly.')
     } finally {
+      sessionStorage.removeItem(TAB_AUTH_KEY)
       setUser(null)
       setView('dashboard')
       setNavigationOpen(false)
@@ -262,7 +267,13 @@ function App() {
     return (
       <>
         {sessionError && <div className="session-error" role="alert">{sessionError}</div>}
-        <LoginPage onLogin={(current) => { setSessionError(''); setUser(current) }} />
+        <LoginPage
+          onLogin={(current) => {
+            sessionStorage.setItem(TAB_AUTH_KEY, '1')
+            setSessionError('')
+            setUser(current)
+          }}
+        />
       </>
     )
   }
